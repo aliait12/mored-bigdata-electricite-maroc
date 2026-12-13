@@ -8,9 +8,11 @@ Projet « Processus Décisionnel Big Data » : plateforme décisionnelle de bout
 
 | Membre | Rôle |
 | --- | --- |
-| AIT OUIAZZANE Ali | Ingestion, lakehouse, qualité |
-| MAHFOUD Yassine | Analytique, Machine Learning |
-| AGHFIR Imad | Orchestration, visualisation, gouvernance |
+| AIT OUIAZZANE Ali | Ingestion (Bronze), Silver, Gold, Git, Machine Learning Spark MLlib |
+| MAHFOUD Yassine | CDC (Debezium), orchestration Airflow, suivi MLflow |
+| AGHFIR Imad | Dashboards et suivi Grafana |
+
+Gouvernance, RGPD, rapport et soutenance : travail commun, responsabilités à préciser.
 
 ## Questions métier
 
