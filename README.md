@@ -24,7 +24,7 @@ Gouvernance, RGPD, rapport et soutenance : travail commun, responsabilités à p
 MORED → Kafka Connect ou NiFi → Kafka → Spark Structured Streaming → Delta Lake (Bronze → Silver → Gold) → Spark SQL et MLlib → dashboards.
 
 CDC : table PostgreSQL de clients **fictifs** suivie par Debezium.
-Orchestration et MLOps : Airflow, MLflow. Restitution : Superset ou Power BI (à confirmer), Grafana.
+Orchestration et MLOps : Airflow, MLflow. Restitution : Power BI (dashboard métier, à la place de Superset), Grafana (suivi temps réel).
 Gouvernance : OpenMetadata, sécurité et RGPD. Le temps réel est un **rejeu** de mesures historiques.
 
 ## État d'avancement
