@@ -163,6 +163,13 @@ Logement WPILGT 1, test de 79 heures (20 au 23 juin 2020), MAE :
 
 Face à la meilleure référence, la MAE baisse d'environ 28 %. Un seul logement et trois jours de test : ce n'est pas un résultat général.
 
+### Logement WPILGT 2 (run 20261213_230140)
+
+Bronze : 4 372 784 lignes. Gold : 4 372 772 mesures, 1 167 heures de prévision.
+Modèle : MAE 54,2 W contre 64,0 W pour la prévision naïve sur 171 heures de test (-15 %). Sur les 158 heures comparables à toutes les références : 56,0 W contre 65,0 W pour la meilleure (l'heure en cours), soit environ -14 %.
+
+Limite à corriger : les seuils « allumé » par type d'appareil ne conviennent pas à ce logement (veille du lave-linge comptée comme allumé, seuil du réfrigérateur trop haut).
+
 ## Test Bronze (anciens fichiers)
 
 Utilise `data/mored/wp/APT1.csv` (`py scripts\telecharger_mored.py`). Docker Desktop doit être ouvert.
