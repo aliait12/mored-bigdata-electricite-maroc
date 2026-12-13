@@ -4,6 +4,8 @@ Projet « Processus Décisionnel Big Data » : plateforme décisionnelle de bout
 
 **Sujet validé par l'enseignant.**
 
+**Pour installer, lancer et connaître sa tâche : lire [GUIDE_EQUIPE.md](GUIDE_EQUIPE.md).**
+
 ## Équipe
 
 | Membre | Rôle |

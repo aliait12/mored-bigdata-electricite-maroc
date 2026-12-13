@@ -111,6 +111,7 @@ services:
       - ./spark:/work/spark:ro
       - lake:/lake
       - ivy-cache:/cache/ivy
+      - ../data/powerbi:/export
 
 volumes:
   kafka-data:
