@@ -4,14 +4,40 @@ Usage (dans le conteneur) : gold.py <run_id>
 """
 import sys
 
+import numpy as np
 from pyspark.sql import SparkSession, Window
 from pyspark.sql import functions as F
 
-# seuils "allume" en watts : les memes que dans ml/test_appareils_v2.py (choix de l'equipe, a justifier)
-SEUIL_W = {"water_heater": 100, "oven": 100, "panini_grill": 100, "hair_dryer": 100, "blender": 50,
-           "hair_straightner": 25, "refrigerator": 40, "freezer": 30, "washing_machine": 20,
-           "washingmachine": 20, "dish_washer": 20, "tv": 20, "tv_monitor": 10, "laptop_asus": 15,
-           "laptop_msi": 15}
+# Seuil "allume" calcule pour chaque appareil de chaque logement (methode d'Otsu sur log(puissance)).
+# Si les niveaux repos et marche sont a moins de ECART_MIN_W l'un de l'autre : non determinable.
+# Aucune verite terrain : le seuil est coherent avec les mesures, pas prouve exact.
+ECART_MIN_W = 10
+# Regle physique : ces appareils ne sont pas "en marche" sous 100 W (veille, bruit). Ajoutee apres examen
+# des premiers resultats : a presenter comme un choix de l'equipe.
+FORTE_PUISSANCE = ("water_heater", "oven", "panini_grill", "hair_dryer", "washing_machine",
+                   "washingmachine", "dish_washer")
+MARCHE_MIN_W = 100
+
+
+def seuil_otsu(valeurs, effectifs):
+    """valeurs = puissances en W (triees), effectifs = nombre de mesures. -> (seuil, niveau_repos, niveau_marche)"""
+    x, n = np.log1p(valeurs), effectifs.astype(float)
+    n_bas = np.cumsum(n)[:-1]
+    n_haut = n.sum() - n_bas
+    somme = np.cumsum(n * x)[:-1]
+    if len(n_bas) == 0:
+        return None, float(valeurs[0]), float(valeurs[0])
+    moy_bas, moy_haut = somme / n_bas, ((n * x).sum() - somme) / n_haut
+    i = int(np.argmax(n_bas * n_haut * (moy_haut - moy_bas) ** 2))   # variance entre les deux groupes
+
+    def mediane(v, e):
+        return float(v[np.searchsorted(np.cumsum(e), e.sum() / 2)])
+
+    repos = mediane(valeurs[:i + 1], effectifs[:i + 1])
+    marche = mediane(valeurs[i + 1:], effectifs[i + 1:])
+    seuil = (valeurs[i] + valeurs[i + 1]) / 2 if marche - repos >= ECART_MIN_W else None
+    return (None if seuil is None else float(seuil)), repos, marche
+
 
 run_id = sys.argv[1]
 spark = SparkSession.builder.appName("gold-v2").getOrCreate()
@@ -24,8 +50,25 @@ cle = ["composant", "logement", "appareil"]
 ecart = F.unix_timestamp("ts") - F.unix_timestamp(F.lag("ts").over(Window.partitionBy(*cle).orderBy("ts")))
 pas = silver.withColumn("ecart", ecart).groupBy(*cle).agg(F.percentile_approx("ecart", 0.5).alias("pas_s"))
 
-seuils = spark.createDataFrame(list(SEUIL_W.items()), "appareil string, seuil_w int")
-horaire = (silver.join(F.broadcast(pas), cle).join(F.broadcast(seuils), "appareil", "left")
+# histogramme au watt pres par appareil (petit : on peut le rassembler), puis seuil d'Otsu
+histo = (silver.filter(F.col("appareil") != "mains")
+         .groupBy(*cle, F.round("puissance_w").alias("w")).count().toPandas())
+lignes = []
+for (composant, logement, appareil), g in histo.groupby(cle):
+    g = g.sort_values("w")
+    s, repos, marche = seuil_otsu(g.w.to_numpy(float), g["count"].to_numpy())
+    if appareil in FORTE_PUISSANCE and (s is None or s < MARCHE_MIN_W):
+        s = float(MARCHE_MIN_W) if g.w.max() >= MARCHE_MIN_W else None
+    lignes.append((composant, int(logement), appareil, s, repos, marche))
+schema = "composant string, logement int, appareil string, seuil_w double, niveau_repos_w double, niveau_marche_w double"
+spark.createDataFrame(lignes, schema).write.format("delta").mode("overwrite").save(f"{base}/seuils")
+seuils = spark.read.format("delta").load(f"{base}/seuils")
+for r in seuils.orderBy("appareil").collect():
+    texte = "non determinable" if r.seuil_w is None else f"{r.seuil_w:.1f} W"
+    print(f"RESULTAT seuil {r.appareil}: {texte} (repos {r.niveau_repos_w:.0f} W, marche {r.niveau_marche_w:.0f} W)")
+
+horaire = (silver.join(F.broadcast(pas), cle)
+           .join(F.broadcast(seuils.select(*cle, "seuil_w")), cle, "left")
            .withColumn("heure", F.date_trunc("hour", "ts"))
            .groupBy(*cle, "heure", "pas_s", "seuil_w")
            .agg(F.count("*").alias("nb_mesures"),
@@ -41,7 +84,7 @@ horaire = (silver.join(F.broadcast(pas), cle).join(F.broadcast(seuils), "apparei
            .withColumn("minutes_allume",
                        F.when(F.col("seuil_w").isNotNull(), F.col("nb_allume") * F.col("pas_s") / 60))
            .drop("somme_w", "nb_allume"))
-horaire.write.format("delta").mode("overwrite").save(f"{base}/horaire")
+horaire.write.format("delta").mode("overwrite").option("overwriteSchema", "true").save(f"{base}/horaire")
 h = spark.read.format("delta").load(f"{base}/horaire")
 
 # ---------- cube analytique en Spark SQL ----------

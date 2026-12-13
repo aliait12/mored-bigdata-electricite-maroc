@@ -168,7 +168,10 @@ Face à la meilleure référence, la MAE baisse d'environ 28 %. Un seul logement
 Bronze : 4 372 784 lignes. Gold : 4 372 772 mesures, 1 167 heures de prévision.
 Modèle : MAE 54,2 W contre 64,0 W pour la prévision naïve sur 171 heures de test (-15 %). Sur les 158 heures comparables à toutes les références : 56,0 W contre 65,0 W pour la meilleure (l'heure en cours), soit environ -14 %.
 
-Limite à corriger : les seuils « allumé » par type d'appareil ne conviennent pas à ce logement (veille du lave-linge comptée comme allumé, seuil du réfrigérateur trop haut).
+### Seuil « allumé »
+
+Calculé pour chaque appareil de chaque logement (méthode d'Otsu sur le logarithme de la puissance), table Gold `seuils`. Si les niveaux repos et marche diffèrent de moins de 10 W : non déterminable. Appareils à forte puissance : pas « allumé » sous 100 W (règle ajoutée après examen des premiers résultats). Aucune vérité terrain : ces durées sont des estimations. Non déterminables : mixeur (logement 1), lave-linge (logement 2, jamais au-dessus de 68 W).
+L'essai de reconnaissance des appareils (`ml/test_appareils_v2.py`) utilise encore les anciens seuils fixes.
 
 ## Test Bronze (anciens fichiers)
 
