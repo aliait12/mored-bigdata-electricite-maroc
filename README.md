@@ -43,7 +43,7 @@ Gouvernance : OpenMetadata, sécurité et RGPD. Le temps réel est un **rejeu** 
 | Silver : reste de MORED v2.0 | À faire |
 | Gold : table horaire, cube Spark SQL, variables de prévision, logement WPILGT 1 | Réussi |
 | Gold : reste de MORED v2.0 | À faire |
-| Modèle Spark MLlib sur Gold | À faire |
+| Modèle Spark MLlib sur Gold, logement WPILGT 1 (premier essai) | Réussi |
 | Airflow, MLflow | À faire |
 | Dashboards | À faire |
 | Catalogue, sécurité, RGPD | À faire |
@@ -139,6 +139,27 @@ docker compose -f plateforme\docker-compose.yml --profile silver run --rm -T sil
 
 Trois tables Delta : `horaire` (par appareil et par heure), `cube` (`GROUP BY CUBE(appareil, jour, heure_du_jour)`), `prevision` (consommation totale et valeurs passées, cible à une heure).
 Les seuils « allumé » sont des choix de l'équipe. L'énergie suppose des watts et inclut les faibles puissances mesurées quand un appareil ne fonctionne pas.
+
+## Modèle Spark MLlib sur Gold
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile silver run --rm -T silver /work/spark/ml_gold.py <run_id>
+```
+
+`GBTRegressor` : puissance totale de l'heure suivante, découpage chronologique 70 / 15 / 15, réglage choisi sur la validation. Prédictions et modèle enregistrés dans le volume Delta.
+
+Logement WPILGT 1, test de 79 heures (20 au 23 juin 2020), MAE :
+
+| Méthode | MAE (W) | RMSE (W) |
+| --- | --- | --- |
+| `GBTRegressor` | 29,5 | 48,5 |
+| Profil horaire du passé | 40,7 | 52,3 |
+| Moyenne des 24 dernières heures | 43,9 | 60,9 |
+| Moyenne constante | 44,5 | 60,7 |
+| Heure en cours (naïve) | 60,4 | 74,4 |
+| Même heure la veille | 61,2 | 75,1 |
+
+Face à la meilleure référence, la MAE baisse d'environ 28 %. Un seul logement et trois jours de test : ce n'est pas un résultat général.
 
 ## Test Bronze (anciens fichiers)
 
