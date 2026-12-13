@@ -1,0 +1,4 @@
+RESULTAT lignes=44778252 attendues=44778252 exact=True dates_illisibles=0 noms_non_reconnus=0 (34 s)
+RESULTAT table_horaire=68202 lignes | mesures_couvertes=44778252 | voies=54 (53 s)
+RESULTAT memoire_pic_conteneur=1.54 Gio (limite 3 Gio)
+RESULTAT duree_totale=93 s

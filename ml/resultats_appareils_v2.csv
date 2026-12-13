@@ -1,0 +1,30 @@
+maison,appareil,minutes_test,allume_test_pct,note,F1_modele,F1_regle,F1_toujours
+1,Panini_grill,9495,0.032,ecarte : trop peu de minutes allumees (ou eteintes),,,
+1,Hair_dryer,9445,0.0,ecarte : trop peu de minutes allumees (ou eteintes),,,
+1,Blender,9468,0.0,ecarte : trop peu de minutes allumees (ou eteintes),,,
+1,Refrigerator,9495,42.917,,0.977,0.961,0.601
+1,TV_monitor,9418,1.848,,0.035,0.176,0.036
+1,Laptop_ASUS,9263,17.554,,0.379,0.5,0.299
+1,Laptop_MSI,9508,16.691,,0.517,0.443,0.286
+2,Refrigerator,20067,0.0,ecarte : trop peu de minutes allumees (ou eteintes),,,
+2,Freezer,21475,50.384,,0.82,0.717,0.67
+2,Washing_machine,16431,50.192,,0.668,0.67,0.668
+2,TV,19975,4.936,,0.155,0.292,0.094
+5,Water_heater,16855,7.588,,0.956,0.949,0.141
+5,Oven,16839,1.265,,0.573,0.247,0.025
+5,Hair_dryer,17085,0.269,ecarte : trop peu de minutes allumees (ou eteintes),,,
+5,Hair_straightner,17168,1.747,,0.46,0.081,0.034
+5,Refrigerator,19053,77.389,,0.977,0.966,0.873
+5,Washing_machine,16983,89.154,,0.756,0.943,0.943
+5,TV_monitor,17058,100.0,ecarte : trop peu de minutes allumees (ou eteintes),,,
+6,Washing_machine,17254,1.379,,0.543,0.109,0.027
+6,Dish_washer,16660,1.417,,0.0,0.053,0.028
+6,TV,17254,17.167,,0.326,0.365,0.293
+7,Freezer,37521,62.144,,0.548,0.765,0.767
+7,Washing_machine,74847,1.728,,0.421,0.31,0.034
+7,TV,12129,27.315,,0.924,0.489,0.429
+8,Refrigerator,38887,40.548,,0.894,0.716,0.577
+10,Water_heater,29375,1.447,,0.993,0.937,0.029
+10,Freezer,28834,56.489,,0.546,0.722,0.722
+10,Washing_machine,22048,0.063,ecarte : trop peu de minutes allumees (ou eteintes),,,
+10,TV,13740,15.983,,0.323,0.33,0.276

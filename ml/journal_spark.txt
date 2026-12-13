@@ -1,0 +1,17 @@
+[Stage 0:>                                                          (0 + 1) / 1]                                                                                APT1: GBT squared d=3 n=150 | MAE naive 57.9 | spark 40.9 | gbt seul 40.9 | 141 s
+APT2: GBT absolute d=2 n=150 | MAE naive 68.3 | spark 63.5 | gbt seul 63.5 | 152 s
+APT3: GBT squared d=3 n=50 | MAE naive 57.3 | spark 46.0 | gbt seul 46.0 | 132 s
+APT4: GBT squared d=2 n=50 | MAE naive 72.7 | spark 99.9 | gbt seul 99.9 | 109 s
+APT5: Ridge | MAE naive 4.6 | spark 4.0 | gbt seul 4.5 | 65 s
+APT6: Ridge | MAE naive 54.4 | spark 41.0 | gbt seul 45.7 | 72 s
+APT8: Ridge | MAE naive 143.4 | spark 122.3 | gbt seul 137.9 | 81 s
+APT9: Ridge | MAE naive 164.4 | spark 151.7 | gbt seul 154.3 | 84 s
+APT11: GBT squared d=2 n=50 | MAE naive 58.3 | spark 51.4 | gbt seul 51.4 | 73 s
+APT12: Ridge | MAE naive 44.4 | spark 39.5 | gbt seul 48.4 | 74 s
+
+GLOBAL (test, 2107 heures)
+naive     MAE=  86.9  RMSE= 175.9
+spark     MAE=  77.5  RMSE= 149.9
+gbt_seul  MAE=  82.5  RMSE= 157.9
+spark: gain MAE vs naive 10.8 % [95 % : 7.1 ; 14.2] | bat la naive sur 9/10 logements
+gbt_seul: gain MAE vs naive 5.1 % [95 % : 0.4 ; 9.1] | bat la naive sur 8/10 logements

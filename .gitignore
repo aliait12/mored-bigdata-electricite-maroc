@@ -1,0 +1,7 @@
+data/
+__pycache__/
+*.part
+.env
+# journal technique volumineux
+plateforme/journal_*.txt
+plateforme/connect/

@@ -1,0 +1,11 @@
+APT,test,MAE_naive,MAE_spark,MAE_gbt_seul,modele,gbt
+1,141,57.865,40.894,40.894,GBT squared d=3 n=150,GBT squared d=3 n=150
+2,282,68.258,63.528,63.528,GBT absolute d=2 n=150,GBT absolute d=2 n=150
+3,121,57.324,46.029,46.029,GBT squared d=3 n=50,GBT squared d=3 n=50
+4,111,72.67,99.926,99.926,GBT squared d=2 n=50,GBT squared d=2 n=50
+5,90,4.591,4.035,4.508,Ridge,GBT squared d=3 n=50
+6,260,54.416,41.015,45.696,Ridge,GBT squared d=2 n=50
+8,372,143.441,122.274,137.947,Ridge,GBT absolute d=2 n=150
+9,324,164.367,151.671,154.305,Ridge,GBT squared d=3 n=150
+11,113,58.276,51.407,51.407,GBT squared d=2 n=50,GBT squared d=2 n=50
+12,293,44.393,39.508,48.369,Ridge,GBT squared d=2 n=50

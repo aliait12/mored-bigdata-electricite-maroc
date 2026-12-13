@@ -1,0 +1,154 @@
+# Suivi et prévision de la consommation électrique par appareil dans des logements marocains
+
+Projet « Processus Décisionnel Big Data » : plateforme décisionnelle de bout en bout (architecture Kappa, médaillon Bronze / Silver / Gold) sur les données **MORED v2.0**.
+
+**Sujet validé par l'enseignant.**
+
+## Équipe
+
+| Membre | Rôle |
+| --- | --- |
+| AIT OUIAZZANE Ali | Ingestion, lakehouse, qualité |
+| MAHFOUD Yassine | Analytique, Machine Learning |
+| AGHFIR Imad | Orchestration, visualisation, gouvernance |
+
+## Questions métier
+
+1. Quelle sera la consommation d'un logement dans l'heure suivante ?
+2. D'après la consommation totale, quels appareils sont allumés ?
+
+## Architecture prévue
+
+MORED → Kafka Connect ou NiFi → Kafka → Spark Structured Streaming → Delta Lake (Bronze → Silver → Gold) → Spark SQL et MLlib → dashboards.
+
+CDC : table PostgreSQL de clients **fictifs** suivie par Debezium.
+Orchestration et MLOps : Airflow, MLflow. Restitution : Superset ou Power BI (à confirmer), Grafana.
+Gouvernance : OpenMetadata, sécurité et RGPD. Le temps réel est un **rejeu** de mesures historiques.
+
+## État d'avancement
+
+| Étape | État |
+| --- | --- |
+| Validation du sujet | Fait |
+| Contrôle de qualité de MORED v2.0 | Fait |
+| Lecture de MORED v2.0 avec Spark et table horaire (essai) | Réussi |
+| Essais de Machine Learning hors plateforme | Fait |
+| Kafka → Spark → Delta Bronze avec les anciens fichiers WP (1 000 lignes) | Réussi |
+| Kafka Connect → Kafka → Spark → Delta Bronze, MORED v2.0, logement WPILGT 1 (3 023 355 lignes) | Réussi |
+| Bronze : reste de MORED v2.0 | À faire |
+| CDC avec Debezium | À faire |
+| Silver et Great Expectations, logement WPILGT 1 (3 023 306 lignes, 49 en quarantaine) | Réussi |
+| Silver : reste de MORED v2.0 | À faire |
+| Gold : table horaire, cube Spark SQL, variables de prévision, logement WPILGT 1 | Réussi |
+| Gold : reste de MORED v2.0 | À faire |
+| Modèle Spark MLlib sur Gold | À faire |
+| Airflow, MLflow | À faire |
+| Dashboards | À faire |
+| Catalogue, sécurité, RGPD | À faire |
+| Tests de rejeu Kappa, de reprise et de charge | À faire |
+
+## Données
+
+**MORED v2.0**, licence CC BY 4.0 : <https://zenodo.org/records/25136506> (DOI 10.5281/zenodo.25136506).
+Article à citer : Ahajjam, M.A. et al., *MORED: A Moroccan Buildings' Electricity Consumption Dataset*, Energies 2020, 13, 6737, doi:10.3390/en13246737.
+Les données ne sont pas versionnées. Téléchargement depuis la racine du projet (309,6 Mo) :
+
+```powershell
+curl.exe -L --fail --create-dirs -o data\mored\v2\MORED-v2.0-core.zip "https://zenodo.org/records/25136506/files/MORED-v2.0-core.zip?download=1"
+```
+
+```powershell
+(Get-FileHash data\mored\v2\MORED-v2.0-core.zip -Algorithm MD5).Hash
+```
+
+Résultat attendu : `A1DFF1726921C60E784078321B1A149F`.
+
+| Partie | Contenu |
+| --- | --- |
+| WP (consommation totale) | 10 fichiers, 8 553 460 mesures |
+| WPILGT (par appareil) | 44 fichiers, 36 224 792 mesures : 7 totaux et 37 appareils |
+| Événements | 9 fichiers, 5 219 784 lignes |
+
+Colonnes des mesures : `timestamp`, `Vrms`, `real_power`, `quality_flag`. Le logement et l'appareil viennent des noms de dossiers et de fichiers.
+
+Limites à respecter :
+
+- les numéros de logement de WP et de WPILGT ne doivent pas être joints ;
+- fuseau horaire et passage à l'heure d'été non confirmés ;
+- étiquettes d'événements non vérifiées de façon indépendante ;
+- nombre de foyers distincts non établi ; ne pas tenter d'identifier les participants.
+
+## Résultats des essais
+
+**Spark (mode local, conteneur limité à 3 Gio)** : 44 778 252 lignes lues, 68 202 lignes horaires, 93 secondes, pic de 1,54 Gio. Sans Kafka ni Delta. Trace : `ml/journal_spark_v2.txt`.
+
+**Appareil allumé ou non** (`ml/test_appareils_v2.py`, scikit-learn) : 22 cas testés, F1 d'au moins 0,80 sur 7, F1 moyen 0,58 contre 0,53 pour la meilleure référence, moins bon que la référence sur 10. Même logement pour l'apprentissage et le test.
+
+**Prévision à une heure** (anciens fichiers WP d'origine, `GBTRegressor` Spark, 2 107 heures, 10 logements) : MAE 72,7 contre 86,9 pour la prévision naïve (-16,4 %). Le test avait été consulté avant l'amélioration : ce score n'est pas totalement indépendant.
+
+La météo et des variables supplémentaires ont été essayées puis écartées (`ml/validation_meteo.csv`, `ml/validation_colonnes.csv`).
+
+## Structure
+
+```
+scripts/      récupération et préparation des anciens fichiers WP
+ml/           essais de Machine Learning et résultats
+plateforme/   Docker Compose et traitements Spark
+data/         données locales (non versionnées)
+```
+
+## Versions
+
+| Composant | Version |
+| --- | --- |
+| Docker / Compose | 29.7.2 / 5.4.0 |
+| Python (Windows) | 3.13 |
+| Spark (`quay.io/jupyter/pyspark-notebook:spark-4.0.0`) | 4.0.0 |
+| Kafka (`apache/kafka`) | 4.0.0 |
+| Delta Lake (`delta-spark_2.13`) | 4.0.0 |
+| Connecteur `spark-sql-kafka-0-10_2.13` | 4.0.0 |
+
+## Ingestion Bronze (MORED v2.0)
+
+Kafka Connect publie les fichiers d'un logement (un topic par fichier), Spark les écrit tels quels dans Delta Lake, puis un contrôle compare chaque fichier à la table et relance l'écriture pour vérifier l'absence de doublons. Docker Desktop doit être ouvert.
+
+```powershell
+py plateforme\ingerer_bronze_v2.py --logement 1
+```
+
+Bronze garde la ligne d'en-tête de chaque fichier : Silver devra la retirer.
+Le connecteur de fichiers de Kafka convient à ce projet de cours, pas à une production.
+
+## Silver (qualité)
+
+Typage, quarantaine des lignes écartées (avec leur motif) et contrôles Great Expectations 1.25.0. L'argument est l'identifiant affiché par l'ingestion Bronze. La première exécution construit l'image (téléchargement depuis PyPI).
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile silver run --rm --build -T silver /work/spark/silver.py <run_id>
+```
+
+Règles : puissance présente et comprise entre 0 et 5 000 W, `quality_flag` à 0, pas de doublon (appareil, instant). Tension hors de 180-260 V : alerte seulement.
+
+## Gold (cube et variables)
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile silver run --rm -T silver /work/spark/gold.py <run_id>
+```
+
+Trois tables Delta : `horaire` (par appareil et par heure), `cube` (`GROUP BY CUBE(appareil, jour, heure_du_jour)`), `prevision` (consommation totale et valeurs passées, cible à une heure).
+Les seuils « allumé » sont des choix de l'équipe. L'énergie suppose des watts et inclut les faibles puissances mesurées quand un appareil ne fonctionne pas.
+
+## Test Bronze (anciens fichiers)
+
+Utilise `data/mored/wp/APT1.csv` (`py scripts\telecharger_mored.py`). Docker Desktop doit être ouvert.
+
+```powershell
+py plateforme\test_bronze.py
+```
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile bronze stop
+```
+
+Le script de rejeu ne sert qu'à ce test : il ne remplace pas l'ingestion NiFi ou Kafka Connect demandée.
+Non testés : gros volume dans Kafka, panne pendant l'écriture, rejeu après changement de logique.

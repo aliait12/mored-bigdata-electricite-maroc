@@ -1,0 +1,119 @@
+name: mored-plateforme
+
+services:
+  kafka:
+    image: apache/kafka:4.0.0
+    profiles: [bronze]
+    mem_limit: 1g
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Kappa : conserver le journal pour pouvoir le rejouer (pas de suppression par l'age)
+      KAFKA_LOG_RETENTION_MS: -1
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+
+  # Ingestion : Kafka Connect (mode autonome) lit les CSV et les publie ligne par ligne.
+  # Le connecteur de fichiers fourni avec Kafka convient a ce projet de cours, pas a une production.
+  connect:
+    image: apache/kafka:4.0.0
+    profiles: [bronze]
+    mem_limit: 1g
+    user: "0:0"
+    environment:
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx512m
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - exec /opt/kafka/bin/connect-standalone.sh /etc/mored-connect/worker.properties /etc/mored-connect/connecteur-*.properties
+    volumes:
+      - ./connect:/etc/mored-connect:ro
+      - ../data/mored/bronze_in:/data/in:ro
+      - connect-offsets:/var/mored-offsets
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  spark:
+    # image deja presente sur la machine (Spark 4.0.0)
+    image: quay.io/jupyter/pyspark-notebook:spark-4.0.0
+    profiles: [bronze]
+    mem_limit: 3g
+    # root : uniquement pour ecrire dans les volumes nommes de ce test local
+    user: "0:0"
+    entrypoint:
+      - /usr/local/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --driver-memory
+      - 1g
+      - --packages
+      - io.delta:delta-spark_2.13:4.0.0,org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.0
+      - --conf
+      - spark.jars.ivy=/cache/ivy
+      - --conf
+      - spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension
+      - --conf
+      - spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog
+      - --conf
+      - spark.sql.shuffle.partitions=4
+      - --conf
+      - spark.sql.session.timeZone=UTC
+    volumes:
+      - ./spark:/work/spark:ro
+      - lake:/lake
+      - ivy-cache:/cache/ivy
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # Bronze -> Silver avec Great Expectations (Kafka n'est pas necessaire)
+  silver:
+    build: ./silver
+    image: mored/spark-gx:1
+    profiles: [silver]
+    mem_limit: 3g
+    user: "0:0"
+    entrypoint:
+      - /usr/local/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --driver-memory
+      - 1500m
+      - --packages
+      - io.delta:delta-spark_2.13:4.0.0
+      - --conf
+      - spark.jars.ivy=/cache/ivy
+      - --conf
+      - spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension
+      - --conf
+      - spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog
+      - --conf
+      - spark.sql.shuffle.partitions=8
+      - --conf
+      - spark.sql.session.timeZone=UTC
+    volumes:
+      - ./spark:/work/spark:ro
+      - lake:/lake
+      - ivy-cache:/cache/ivy
+
+volumes:
+  kafka-data:
+  lake:
+  ivy-cache:
+  connect-offsets:

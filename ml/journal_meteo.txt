@@ -1,0 +1,8 @@
+[Stage 0:>                                                          (0 + 1) / 1]                                                                                validation APT1 : sans 41.64 | avec 42.31 | 75 s
+validation APT2 : sans 60.81 | avec 60.85 | 63 s
+validation APT3 : sans 44.94 | avec 43.36 | 59 s
+validation APT4 : sans 99.96 | avec 104.51 | 57 s
+validation APT5 : sans 6.35 | avec 6.09 | 56 s
+validation APT6 : sans 41.39 | avec 40.29 | 60 s
+VALIDATION : ratio moyen avec/sans = 0.9934 | logements aides = 3/6
+DECISION : meteo NON RETENUE (test non calcule)

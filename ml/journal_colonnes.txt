@@ -1,0 +1,15 @@
+Entered start.sh with args: python -u /work/ml/test_colonnes.py
+Executing the command: python -u /work/ml/test_colonnes.py
+19 colonnes ajoutees
+[Stage 0:>                                                          (0 + 1) / 1]                                                                                validation APT1 : actuel 41.64 | enrichi 39.77 | 71 s
+validation APT2 : actuel 60.81 | enrichi 63.33 | 65 s
+validation APT3 : actuel 44.94 | enrichi 47.58 | 61 s
+validation APT4 : actuel 99.96 | enrichi 100.56 | 58 s
+validation APT5 : actuel 6.35 | enrichi 6.52 | 64 s
+validation APT6 : actuel 41.39 | enrichi 39.36 | 67 s
+validation APT8 : actuel 148.45 | enrichi 147.95 | 68 s
+validation APT9 : actuel 151.74 | enrichi 147.64 | 65 s
+validation APT11 : actuel 41.01 | enrichi 39.81 | 62 s
+validation APT12 : actuel 28.24 | enrichi 27.59 | 63 s
+VALIDATION : ratio moyen enrichi/actuel = 0.9958 | logements aides = 6/10
+DECISION : colonnes NON RETENUES (test non calcule)
