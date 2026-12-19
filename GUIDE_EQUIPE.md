@@ -30,7 +30,7 @@ Fichiers MORED -> Kafka Connect -> Kafka -> Spark -> Bronze -> Silver -> Gold ->
 | Partie | État |
 | --- | --- |
 | Bronze, Silver, Gold, modèle Spark MLlib, export CSV | Fait pour **un logement** (WPILGT 1) |
-| CDC, Airflow, MLflow | À faire (Yassine) |
+| CDC, Airflow, MLflow | Fait (Yassine), à vérifier sur chaque PC : voir partie 6 |
 | Power BI, Grafana | À faire (Imad) |
 | Autres logements, gouvernance, RGPD, rejeu après panne, rapport, soutenance | À faire ensemble |
 
@@ -113,8 +113,10 @@ docker compose -f plateforme\docker-compose.yml --profile silver run --rm -T sil
 **f. Arrêter :**
 
 ```powershell
-docker compose -f plateforme\docker-compose.yml --profile bronze stop
+docker compose -f plateforme\docker-compose.yml --profile bronze --profile cdc --profile airflow --profile mlflow stop
 ```
+
+Les étapes b à e peuvent aussi être lancées d'un clic depuis Airflow, et le modèle peut être suivi dans MLflow : voir la partie 6 (Yassine).
 
 Dans les messages, lire les lignes qui commencent par `RESULTAT`. Le reste est technique.
 
@@ -142,6 +144,62 @@ Réussi si : un clic lance les étapes dans l'ordre et une erreur arrête la sui
 
 **Tâche 3 : MLflow.** Enregistrer les réglages, la MAE et la RMSE de `ml_gold.py`.
 Réussi si : deux essais sont comparables dans l'interface.
+
+#### Ce qui a été fait et comment le vérifier
+
+**CDC.** Fichiers : `plateforme/cdc/` (table de clients fictifs, connecteur Debezium), `plateforme/spark/bronze_cdc.py`, `plateforme/tester_cdc.py`.
+PostgreSQL 17 (réplication logique) → Debezium 3.8 dans Kafka Connect → topic `cdc.public.clients` → Spark → Delta `/lake/bronze/cdc/clients`.
+Le mot de passe de la base est créé au premier lancement dans `plateforme\.env` (ignoré par Git).
+Test complet (fait un `INSERT`, un `UPDATE` et un `DELETE`, puis vérifie Bronze) :
+
+```powershell
+py plateforme\tester_cdc.py
+```
+
+Réussi si la fin affiche `INSERT=True UPDATE=True DELETE=True` puis `TEST CDC REUSSI`.
+Pour faire un changement à la main puis le copier dans Bronze :
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile cdc exec postgres psql -U mored -d clients -c "UPDATE clients SET ville = 'Agadir' WHERE id = 1"
+```
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile cdc run --rm -T spark /work/spark/bronze_cdc.py
+```
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile cdc run --rm -T spark /work/spark/verifier_cdc.py
+```
+
+**Airflow.** Fichier : `plateforme/airflow/dags/mored_chaine.py`. Le DAG `mored_chaine` enchaîne `silver` → `gold` → `modele` → `export_powerbi`. La première fois, la construction de l'image prend plusieurs minutes.
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile airflow up -d --build
+```
+
+Ouvrir <http://localhost:8080> (pas de mot de passe : l'interface n'est ouverte que sur ce PC), cliquer sur `mored_chaine`, puis sur **Trigger** et saisir le run_id Bronze. Les quatre étapes passent au vert l'une après l'autre.
+Vérifier l'arrêt sur erreur : relancer avec un run_id qui n'existe pas, par exemple `20000101_000000`. `silver` passe en rouge (`failed`) et les trois autres en orange (`upstream_failed`) : elles ne sont pas lancées.
+
+**MLflow.** `ml_gold.py` enregistre les réglages (profondeur, arbres, pas d'apprentissage...), la MAE, la RMSE et celles de la prévision naïve dans l'expérience `mored_prevision_heure_suivante`. Si MLflow n'est pas démarré, le modèle tourne quand même et l'affiche.
+MLflow démarre avec Airflow (chaque passage du DAG fait un essai) ou seul :
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile mlflow up -d --build
+```
+
+Deux essais avec des réglages différents :
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile silver run --rm --build -T silver /work/spark/ml_gold.py $run
+```
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile silver run --rm -T silver /work/spark/ml_gold.py $run --pas 0.1
+```
+
+Ouvrir <http://localhost:5000>, expérience `mored_prevision_heure_suivante`, cocher les deux essais puis **Compare** : réglages et MAE / RMSE côte à côte.
+Options de `ml_gold.py` : `--pas` (0,05 par défaut), `--profondeurs 2,3`, `--arbres 50,100`.
+Chaque essai remplace les prédictions et le modèle enregistrés pour ce run_id : relancer sans option à la fin pour revenir au réglage habituel avant l'export Power BI.
 
 ### Imad : Power BI et Grafana
 

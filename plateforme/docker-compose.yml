@@ -3,7 +3,7 @@ name: mored-plateforme
 services:
   kafka:
     image: apache/kafka:4.0.0
-    profiles: [bronze]
+    profiles: [bronze, cdc]
     mem_limit: 1g
     environment:
       KAFKA_NODE_ID: 1
@@ -52,7 +52,7 @@ services:
   spark:
     # image deja presente sur la machine (Spark 4.0.0)
     image: quay.io/jupyter/pyspark-notebook:spark-4.0.0
-    profiles: [bronze]
+    profiles: [bronze, cdc]
     mem_limit: 3g
     # root : uniquement pour ecrire dans les volumes nommes de ce test local
     user: "0:0"
@@ -112,9 +112,101 @@ services:
       - lake:/lake
       - ivy-cache:/cache/ivy
       - ../data/powerbi:/export
+    environment:
+      # suivi des essais : utilise seulement si le service mlflow est demarre
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+
+  # ---------- CDC : clients fictifs dans PostgreSQL, changements captes par Debezium ----------
+  postgres:
+    image: postgres:17
+    profiles: [cdc]
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: mored
+      POSTGRES_DB: clients
+      # mot de passe lu dans plateforme/.env (cree par tester_cdc.py, jamais envoye dans Git)
+      POSTGRES_PASSWORD: ${CDC_DB_PASSWORD:-}
+    # replication logique : necessaire pour que Debezium lise le journal des changements
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=4", "-c", "max_wal_senders=4"]
+    volumes:
+      - ./cdc/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mored", "-d", "clients"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Kafka Connect en mode distribue avec le connecteur Debezium PostgreSQL
+  connect-cdc:
+    build: ./cdc
+    image: mored/connect-debezium:1
+    profiles: [cdc]
+    mem_limit: 1g
+    environment:
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx512m
+      CDC_DB_PASSWORD: ${CDC_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8083:8083"     # API REST de Kafka Connect, sur le PC seulement
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # ---------- Orchestration : Airflow (interface sur http://localhost:8080) ----------
+  airflow:
+    build:
+      context: ./airflow
+      additional_contexts:
+        base: service:silver        # part de l'image Spark + Great Expectations du projet
+    image: mored/airflow:1
+    profiles: [airflow]
+    mem_limit: 4g
+    user: "0:0"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      # pas d'ecran de connexion : l'interface n'est ouverte que sur ce PC (127.0.0.1)
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+      PYSPARK_PYTHON: /opt/conda/bin/python
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    entrypoint: ["airflow", "standalone"]
+    depends_on: [mlflow]
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - airflow-home:/opt/airflow
+      - ./spark:/work/spark:ro
+      - lake:/lake
+      - ivy-cache:/cache/ivy
+      - ../data/powerbi:/export
+
+  # ---------- Suivi des essais du modele : MLflow (interface sur http://localhost:5000) ----------
+  mlflow:
+    build: ./mlflow
+    image: mored/mlflow:1
+    profiles: [mlflow, airflow]
+    mem_limit: 1g
+    environment:
+      # pas de taches de fond MLflow (IA generative) : seul le suivi des essais sert ici, et la memoire est comptee
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+    # un seul processus : 4 par defaut, trop pour 1 Gio
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", "--workers", "1",
+              "--backend-store-uri", "sqlite:////mlflow/mlflow.db",
+              "--artifacts-destination", "/mlflow/artifacts",
+              "--allowed-hosts", "mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000"]
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
 
 volumes:
   kafka-data:
   lake:
   ivy-cache:
   connect-offsets:
+  pg-data:
+  airflow-home:
+  mlflow-data:
