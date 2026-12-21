@@ -40,13 +40,13 @@ Gouvernance : OpenMetadata, sécurité et RGPD. Le temps réel est un **rejeu** 
 | Kafka → Spark → Delta Bronze avec les anciens fichiers WP (1 000 lignes) | Réussi |
 | Kafka Connect → Kafka → Spark → Delta Bronze, MORED v2.0, logement WPILGT 1 (3 023 355 lignes) | Réussi |
 | Bronze : reste de MORED v2.0 | À faire |
-| CDC avec Debezium | À faire |
+| CDC avec Debezium (INSERT, UPDATE, DELETE jusqu'à Bronze) | Fait, à confirmer sur un PC de l'équipe |
 | Silver et Great Expectations, logement WPILGT 1 (3 023 306 lignes, 49 en quarantaine) | Réussi |
 | Silver : reste de MORED v2.0 | À faire |
 | Gold : table horaire, cube Spark SQL, variables de prévision, logement WPILGT 1 | Réussi |
 | Gold : reste de MORED v2.0 | À faire |
 | Modèle Spark MLlib sur Gold, logement WPILGT 1 (premier essai) | Réussi |
-| Airflow, MLflow | À faire |
+| Airflow (DAG Silver → Gold → modèle → export), MLflow (suivi des essais) | Fait, à confirmer sur un PC de l'équipe |
 | Dashboards | À faire |
 | Catalogue, sécurité, RGPD | À faire |
 | Tests Kappa : rejeu depuis Kafka et reprise après panne de Bronze, logement WPILGT 1 | Réussi |
@@ -98,7 +98,7 @@ La météo et des variables supplémentaires ont été essayées puis écartées
 ```
 scripts/      récupération et préparation des anciens fichiers WP
 ml/           essais de Machine Learning et résultats
-plateforme/   Docker Compose et traitements Spark
+plateforme/   Docker Compose, traitements Spark, CDC (cdc/), Airflow (airflow/), MLflow (mlflow/)
 data/         données locales (non versionnées)
 ```
 
@@ -112,6 +112,10 @@ data/         données locales (non versionnées)
 | Kafka (`apache/kafka`) | 4.0.0 |
 | Delta Lake (`delta-spark_2.13`) | 4.0.0 |
 | Connecteur `spark-sql-kafka-0-10_2.13` | 4.0.0 |
+| PostgreSQL (`postgres`) | 17 |
+| Debezium PostgreSQL (Maven Central) | 3.8.0.Final |
+| Airflow | 3.4.1 |
+| MLflow | 3.18.2 |
 
 ## Ingestion Bronze (MORED v2.0)
 
@@ -183,6 +187,25 @@ py plateforme\test_kappa.py --run <run_id affiché par la commande précédente>
 
 Le test construit Bronze, Silver et Gold, puis calcule une empreinte de chaque couche. Il supprime ensuite les couches du run et les reconstruit **depuis Kafka seul** : les empreintes sont identiques (rejeu complet : 277 s). Il coupe enfin Bronze en pleine écriture (`docker kill`, environ un tiers des lignes écrites), redémarre Kafka et relance Bronze avec le même checkpoint : les 3 023 355 messages sont conservés, aucune ligne en double, couches identiques à la référence. Durée totale : environ 16 minutes.
 Les nombres à virgule sont comparés par leur somme, avec une tolérance de 1e-9 : l'ordre d'addition change les derniers chiffres (environ 1e-13) d'une exécution à l'autre.
+
+## CDC (Debezium)
+
+Table PostgreSQL de clients **fictifs** (`plateforme/cdc/init.sql`), lue par Debezium dans Kafka Connect, topic `cdc.public.clients`, copiée par Spark dans la table Delta `/lake/bronze/cdc/clients` (message brut, plus l'opération `c`, `u`, `d` ou `r` et l'identifiant du client).
+
+```powershell
+py plateforme\tester_cdc.py
+```
+
+Le test fait un `INSERT`, un `UPDATE` et un `DELETE` puis vérifie que les trois sont dans Bronze. Le mot de passe de la base est créé dans `plateforme\.env`, qui n'est pas versionné.
+
+## Orchestration (Airflow) et suivi des essais (MLflow)
+
+```powershell
+docker compose -f plateforme\docker-compose.yml --profile silver --profile airflow up -d --build mlflow airflow
+```
+
+Airflow : <http://localhost:8080>, DAG `mored_chaine` (Trigger avec le run_id Bronze). Les étapes Silver, Gold, modèle et export se suivent ; si l'une échoue, les suivantes ne sont pas lancées.
+MLflow : <http://localhost:5000>, expérience `mored_prevision_heure_suivante` (réglages, MAE, RMSE, références naïves). Détails et vérifications : [GUIDE_EQUIPE.md](GUIDE_EQUIPE.md), partie 6.
 
 ## Test Bronze (anciens fichiers)
 
