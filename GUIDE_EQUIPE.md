@@ -113,7 +113,7 @@ docker compose -f plateforme\docker-compose.yml --profile silver run --rm -T sil
 **f. Arrêter :**
 
 ```powershell
-docker compose -f plateforme\docker-compose.yml --profile bronze --profile cdc --profile airflow --profile mlflow stop
+docker compose -f plateforme\docker-compose.yml --profile bronze --profile cdc --profile silver --profile airflow --profile mlflow stop
 ```
 
 Les étapes b à e peuvent aussi être lancées d'un clic depuis Airflow, et le modèle peut être suivi dans MLflow : voir la partie 6 (Yassine).
@@ -174,7 +174,7 @@ docker compose -f plateforme\docker-compose.yml --profile cdc run --rm -T spark 
 **Airflow.** Fichier : `plateforme/airflow/dags/mored_chaine.py`. Le DAG `mored_chaine` enchaîne `silver` → `gold` → `modele` → `export_powerbi`. La première fois, la construction de l'image prend plusieurs minutes.
 
 ```powershell
-docker compose -f plateforme\docker-compose.yml --profile airflow up -d --build
+docker compose -f plateforme\docker-compose.yml --profile silver --profile airflow up -d --build mlflow airflow
 ```
 
 Ouvrir <http://localhost:8080> (pas de mot de passe : l'interface n'est ouverte que sur ce PC), cliquer sur `mored_chaine`, puis sur **Trigger** et saisir le run_id Bronze. Les quatre étapes passent au vert l'une après l'autre.

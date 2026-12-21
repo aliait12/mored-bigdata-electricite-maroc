@@ -190,7 +190,7 @@ Le test fait un `INSERT`, un `UPDATE` et un `DELETE` puis vérifie que les trois
 ## Orchestration (Airflow) et suivi des essais (MLflow)
 
 ```powershell
-docker compose -f plateforme\docker-compose.yml --profile airflow up -d --build
+docker compose -f plateforme\docker-compose.yml --profile silver --profile airflow up -d --build mlflow airflow
 ```
 
 Airflow : <http://localhost:8080>, DAG `mored_chaine` (Trigger avec le run_id Bronze). Les étapes Silver, Gold, modèle et export se suivent ; si l'une échoue, les suivantes ne sont pas lancées.
