@@ -49,7 +49,8 @@ Gouvernance : OpenMetadata, sécurité et RGPD. Le temps réel est un **rejeu** 
 | Airflow (DAG Silver → Gold → modèle → export), MLflow (suivi des essais) | Fait, à confirmer sur un PC de l'équipe |
 | Dashboards | À faire |
 | Catalogue, sécurité, RGPD | À faire |
-| Tests de rejeu Kappa, de reprise et de charge | À faire |
+| Tests Kappa : rejeu depuis Kafka et reprise après panne de Bronze, logement WPILGT 1 | Réussi |
+| Test de charge | À faire |
 
 ## Données
 
@@ -176,6 +177,16 @@ Modèle : MAE 54,2 W contre 64,0 W pour la prévision naïve sur 171 heures de t
 
 Calculé pour chaque appareil de chaque logement (méthode d'Otsu sur le logarithme de la puissance), table Gold `seuils`. Si les niveaux repos et marche diffèrent de moins de 10 W : non déterminable. Appareils à forte puissance : pas « allumé » sous 100 W (règle ajoutée après examen des premiers résultats). Aucune vérité terrain : ces durées sont des estimations. Non déterminables : mixeur (logement 1), lave-linge (logement 2, jamais au-dessus de 68 W).
 L'essai de reconnaissance des appareils (`ml/test_appareils_v2.py`) utilise encore les anciens seuils fixes.
+
+## Tests Kappa (rejeu et reprise)
+
+```powershell
+py plateforme\ingerer_bronze_v2.py --logement 1
+py plateforme\test_kappa.py --run <run_id affiché par la commande précédente>
+```
+
+Le test construit Bronze, Silver et Gold, puis calcule une empreinte de chaque couche. Il supprime ensuite les couches du run et les reconstruit **depuis Kafka seul** : les empreintes sont identiques (rejeu complet : 277 s). Il coupe enfin Bronze en pleine écriture (`docker kill`, environ un tiers des lignes écrites), redémarre Kafka et relance Bronze avec le même checkpoint : les 3 023 355 messages sont conservés, aucune ligne en double, couches identiques à la référence. Durée totale : environ 16 minutes.
+Les nombres à virgule sont comparés par leur somme, avec une tolérance de 1e-9 : l'ordre d'addition change les derniers chiffres (environ 1e-13) d'une exécution à l'autre.
 
 ## CDC (Debezium)
 
