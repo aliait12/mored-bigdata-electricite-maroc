@@ -1,0 +1,25 @@
+services:
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.8.0
+    profiles: [suivi]
+    command: ["--kafka.server=kafka:9092"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [suivi]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./observabilite/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: [suivi]
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./observabilite/provisioning:/etc/grafana/provisioning:ro
+      - ./observabilite/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+volumes:
+  prometheus-data:
+  grafana-data:

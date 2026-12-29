@@ -1,0 +1,133 @@
+{
+  "uid": "mored-kafka",
+  "title": "MORED — Suivi Kafka",
+  "schemaVersion": 40,
+  "version": 1,
+  "timezone": "browser",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Messages reçus par seconde",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mored-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(clamp_min(delta(kafka_topic_partition_current_offset{topic=~\"mored.*\"}[5m]), 0)) / 300",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mored-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "Retard des groupes consommateurs",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mored-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_consumergroup_lag{topic=~\"mored.*\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mored-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "Échecs de collecte",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mored-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - up{job=\"kafka-exporter\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mored-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "title": "Messages cumulés (offsets)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mored-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_topic_partition_current_offset{topic=~\"mored.*\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mored-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}
